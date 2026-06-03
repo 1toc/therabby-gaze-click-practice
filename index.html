@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>視線クリック練習 v0.1 | Therabby</title>
+	<meta name="description" content="視線入力・代替入力導入前の『見つける・待つ・選ぶ』練習用ブラウザアプリ。実際の視線推定・視線計測は行いません。">
+	<style>
+
+:root {
+	--therabby-green: #16634f;
+	--therabby-green-dark: #0d3f34;
+	--therabby-green-soft: #d9ebe5;
+	--therabby-ink: #0f2742;
+	--therabby-muted: #5d6f80;
+	--therabby-line: #cfe2ef;
+	--therabby-bg: #f7fbfe;
+	--therabby-card: #ffffff;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html {
+	font-size: 16px;
+}
+
+body {
+	margin: 0;
+	font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	color: var(--therabby-ink);
+	background: linear-gradient(180deg, #f7fbfe 0%, #eef7f4 100%);
+	line-height: 1.7;
+}
+
+main {
+	width: min(1120px, calc(100% - 32px));
+	margin: 0 auto;
+	padding: 32px 0 48px;
+}
+
+.standalone-note {
+	margin: 0 0 20px;
+	padding: 16px 18px;
+	border: 1px solid var(--therabby-line);
+	border-radius: 18px;
+	background: rgba(255, 255, 255, 0.78);
+	box-shadow: 0 14px 40px rgba(15, 39, 66, 0.06);
+}
+
+.standalone-note h1 {
+	margin: 0 0 6px;
+	font-size: clamp(1.5rem, 3vw, 2.2rem);
+	letter-spacing: .02em;
+}
+
+.standalone-note p {
+	margin: 0;
+	color: var(--therabby-muted);
+}
+
+.gaze-click-app {
+	padding: clamp(18px, 3vw, 28px);
+	border: 1px solid var(--therabby-line);
+	border-radius: 24px;
+	background: rgba(255, 255, 255, 0.92);
+	box-shadow: 0 24px 70px rgba(15, 39, 66, 0.10);
+}
+
+.gaze-click-app-header {
+	display: flex;
+	gap: 20px;
+	align-items: flex-start;
+	justify-content: space-between;
+	margin-bottom: 22px;
+}
+
+.portfolio-kicker {
+	display: inline-flex;
+	align-items: center;
+	margin: 0 0 8px;
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: var(--therabby-green-soft);
+	color: var(--therabby-green-dark);
+	font-size: .78rem;
+	font-weight: 700;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+}
+
+.gaze-click-app-header h2 {
+	margin: 0 0 8px;
+	font-size: clamp(1.5rem, 2.8vw, 2.15rem);
+	line-height: 1.2;
+}
+
+.gaze-click-app-header p:not(.portfolio-kicker) {
+	margin: 0;
+	max-width: 720px;
+	color: var(--therabby-muted);
+}
+
+.gaze-click-app-actions {
+	display: flex;
+	gap: 10px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	min-width: 260px;
+}
+
+.portfolio-button {
+	appearance: none;
+	border: 1px solid var(--therabby-line);
+	border-radius: 999px;
+	background: #ffffff;
+	color: var(--therabby-ink);
+	cursor: pointer;
+	font: inherit;
+	font-weight: 700;
+	padding: 10px 16px;
+	transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+}
+
+.portfolio-button:hover:not(:disabled) {
+	transform: translateY(-1px);
+	box-shadow: 0 10px 24px rgba(15, 39, 66, 0.12);
+}
+
+.portfolio-button:disabled {
+	cursor: not-allowed;
+	opacity: .45;
+}
+
+.portfolio-button-primary {
+	border-color: var(--therabby-green);
+	background: var(--therabby-green);
+	color: #ffffff;
+}
+
+.gaze-click-settings {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+	margin-bottom: 16px;
+}
+
+.gaze-click-settings label {
+	display: grid;
+	gap: 6px;
+	font-weight: 700;
+	font-size: .92rem;
+}
+
+.gaze-click-settings select {
+	width: 100%;
+	border: 1px solid var(--therabby-line);
+	border-radius: 14px;
+	background: var(--therabby-bg);
+	color: var(--therabby-ink);
+	font: inherit;
+	font-weight: 650;
+	padding: 12px 14px;
+}
+
+.gaze-click-stage {
+	position: relative;
+	height: min(55vh, 460px);
+	min-height: 320px;
+	overflow: hidden;
+	border: 1px solid var(--therabby-line);
+	border-radius: 22px;
+	background-color: #f8fbfd;
+	background-image:
+		linear-gradient(var(--therabby-line) 1px, transparent 1px),
+		linear-gradient(90deg, var(--therabby-line) 1px, transparent 1px);
+	background-size: 64px 64px;
+	outline: none;
+	touch-action: manipulation;
+	user-select: none;
+}
+
+.gaze-click-stage:focus-visible {
+	box-shadow: 0 0 0 4px rgba(22, 99, 79, .18);
+}
+
+.gaze-click-target {
+	position: absolute;
+	z-index: 2;
+	display: none;
+	place-items: center;
+	transform: translate(-50%, -50%);
+	border-radius: 999px;
+	background: rgba(22, 99, 79, .16);
+	box-shadow: 0 0 0 10px rgba(22, 99, 79, .10);
+}
+
+.gaze-click-target span {
+	display: block;
+	width: 52%;
+	height: 52%;
+	border-radius: 999px;
+	border: 14px solid var(--therabby-green);
+	background: #ffffff;
+}
+
+.gaze-click-stage-message {
+	position: absolute;
+	left: 24px;
+	right: 24px;
+	bottom: 20px;
+	z-index: 3;
+	margin: 0;
+	padding: 14px 18px;
+	border: 1px solid var(--therabby-line);
+	border-radius: 16px;
+	background: rgba(255, 255, 255, .94);
+	text-align: center;
+	font-weight: 700;
+	box-shadow: 0 10px 30px rgba(15, 39, 66, 0.06);
+}
+
+.gaze-click-stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+	margin: 16px 0;
+}
+
+.gaze-click-stats div {
+	padding: 14px 16px;
+	border: 1px solid var(--therabby-line);
+	border-radius: 16px;
+	background: var(--therabby-bg);
+}
+
+.gaze-click-stats span {
+	display: block;
+	margin-bottom: 4px;
+	color: var(--therabby-muted);
+	font-size: .88rem;
+	font-weight: 700;
+}
+
+.gaze-click-stats strong {
+	display: block;
+	font-size: clamp(1.25rem, 2.2vw, 1.7rem);
+	line-height: 1.2;
+}
+
+.gaze-click-log {
+	border: 1px solid var(--therabby-line);
+	border-radius: 18px;
+	background: #ffffff;
+	overflow: hidden;
+}
+
+.gaze-click-log-head {
+	display: flex;
+	gap: 12px;
+	justify-content: space-between;
+	padding: 14px 16px;
+	border-bottom: 1px solid var(--therabby-line);
+	background: var(--therabby-bg);
+}
+
+.gaze-click-log-head span {
+	color: var(--therabby-muted);
+	font-size: .88rem;
+}
+
+.gaze-click-log table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: .94rem;
+}
+
+.gaze-click-log th,
+.gaze-click-log td {
+	padding: 10px 12px;
+	border-bottom: 1px solid #e7f0f6;
+	text-align: left;
+}
+
+.gaze-click-log th {
+	color: var(--therabby-muted);
+	font-size: .82rem;
+	letter-spacing: .04em;
+}
+
+@media (max-width: 820px) {
+	.gaze-click-app-header {
+		display: grid;
+	}
+
+	.gaze-click-app-actions {
+		justify-content: flex-start;
+		min-width: auto;
+	}
+
+	.gaze-click-settings,
+	.gaze-click-stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 560px) {
+	main {
+		width: min(100% - 20px, 1120px);
+		padding-top: 16px;
+	}
+
+	.gaze-click-app {
+		padding: 14px;
+		border-radius: 18px;
+	}
+
+	.gaze-click-settings,
+	.gaze-click-stats {
+		grid-template-columns: 1fr;
+	}
+
+	.gaze-click-stage {
+		min-height: 300px;
+		background-size: 48px 48px;
+	}
+
+	.gaze-click-log-head {
+		display: grid;
+	}
+
+	.gaze-click-log {
+		overflow-x: auto;
+	}
+}
+
+	</style>
+</head>
+<body>
+	<main>
+		<section class="standalone-note" aria-label="アプリ概要">
+			<h1>視線クリック練習 v0.1</h1>
+			<p>実際の視線推定・視線計測は行いません。視線入力や代替入力の導入前に、「見つける・待つ・選ぶ」流れを練習・観察するためのプロトタイプです。</p>
+		</section>
+
+<section class="gaze-click-app" id="gaze-click-practice-app" data-gaze-click-app>
+	<div class="gaze-click-app-header">
+		<div>
+			<p class="portfolio-kicker">Browser Prototype</p>
+			<h2>視線クリック練習 v0.1</h2>
+			<p>実視線推定は未実装です。マウス・タッチ・キーボードを代替入力として、注視時間、反応時間、中心誤差、正誤を記録します。</p>
+		</div>
+		<div class="gaze-click-app-actions">
+			<button class="portfolio-button portfolio-button-primary" type="button" data-gaze-start>開始</button>
+			<button class="portfolio-button" type="button" data-gaze-reset>リセット</button>
+			<button class="portfolio-button" type="button" data-gaze-export disabled>CSV出力</button>
+		</div>
+	</div>
+
+	<div class="gaze-click-settings" aria-label="課題条件">
+		<label>
+			<span>入力方法</span>
+			<select data-gaze-input>
+				<option value="mouse">マウス</option>
+				<option value="touch">タッチ</option>
+				<option value="keyboard">キーボード</option>
+			</select>
+		</label>
+		<label>
+			<span>試行数</span>
+			<select data-gaze-trials>
+				<option value="6">6</option>
+				<option value="8" selected>8</option>
+				<option value="10">10</option>
+			</select>
+		</label>
+		<label>
+			<span>ターゲットサイズ</span>
+			<select data-gaze-size>
+				<option value="44">小 44px</option>
+				<option value="56" selected>中 56px</option>
+				<option value="72">大 72px</option>
+			</select>
+		</label>
+		<label>
+			<span>必要注視時間</span>
+			<select data-gaze-dwell>
+				<option value="300">300ms</option>
+				<option value="600" selected>600ms</option>
+				<option value="900">900ms</option>
+			</select>
+		</label>
+	</div>
+
+	<div class="gaze-click-stage" data-gaze-stage role="button" tabindex="0" aria-label="視線クリック練習の実施領域">
+		<div class="gaze-click-target" data-gaze-target aria-hidden="true">
+			<span></span>
+		</div>
+		<p class="gaze-click-stage-message" data-gaze-message>条件を確認して開始してください。</p>
+	</div>
+
+	<div class="gaze-click-stats" aria-live="polite">
+		<div>
+			<span>試行</span>
+			<strong data-gaze-trial>—</strong>
+		</div>
+		<div>
+			<span>成功</span>
+			<strong data-gaze-hit-rate>—</strong>
+		</div>
+		<div>
+			<span>平均反応時間</span>
+			<strong data-gaze-rt>—</strong>
+		</div>
+		<div>
+			<span>平均中心誤差</span>
+			<strong data-gaze-error>—</strong>
+		</div>
+	</div>
+
+	<div class="gaze-click-log" aria-label="直近の試行ログ">
+		<div class="gaze-click-log-head">
+			<strong>試行ログ</strong>
+			<span>CSVには試行条件、タイムスタンプ、位置、反応時間、中心誤差、判定を出力します。</span>
+		</div>
+		<table>
+			<thead>
+				<tr>
+					<th>試行</th>
+					<th>位置</th>
+					<th>反応</th>
+					<th>誤差</th>
+					<th>判定</th>
+				</tr>
+			</thead>
+			<tbody data-gaze-log>
+				<tr><td colspan="5">まだ記録はありません。</td></tr>
+			</tbody>
+		</table>
+	</div>
+</section>
+
+<script>
+	(function () {
+		const root = document.querySelector("[data-gaze-click-app]");
+		if (!root) {
+			return;
+		}
+
+		const ui = {
+			start: root.querySelector("[data-gaze-start]"),
+			reset: root.querySelector("[data-gaze-reset]"),
+			export: root.querySelector("[data-gaze-export]"),
+			input: root.querySelector("[data-gaze-input]"),
+			trials: root.querySelector("[data-gaze-trials]"),
+			size: root.querySelector("[data-gaze-size]"),
+			dwell: root.querySelector("[data-gaze-dwell]"),
+			stage: root.querySelector("[data-gaze-stage]"),
+			target: root.querySelector("[data-gaze-target]"),
+			message: root.querySelector("[data-gaze-message]"),
+			trial: root.querySelector("[data-gaze-trial]"),
+			hitRate: root.querySelector("[data-gaze-hit-rate]"),
+			rt: root.querySelector("[data-gaze-rt]"),
+			error: root.querySelector("[data-gaze-error]"),
+			log: root.querySelector("[data-gaze-log]"),
+		};
+
+		const positions = [
+			{ x: 0.22, y: 0.28 },
+			{ x: 0.76, y: 0.30 },
+			{ x: 0.50, y: 0.52 },
+			{ x: 0.18, y: 0.70 },
+			{ x: 0.82, y: 0.72 },
+			{ x: 0.36, y: 0.38 },
+			{ x: 0.64, y: 0.64 },
+			{ x: 0.50, y: 0.24 },
+			{ x: 0.28, y: 0.56 },
+			{ x: 0.72, y: 0.48 },
+		];
+
+		const state = {
+			active: false,
+			trialIndex: 0,
+			onset: 0,
+			sessionStartedAt: "",
+			results: [],
+			settings: {},
+		};
+
+		function readSettings() {
+			return {
+				inputMethod: ui.input.value,
+				trialCount: Number(ui.trials.value),
+				targetSizePx: Number(ui.size.value),
+				dwellRequiredMs: Number(ui.dwell.value),
+			};
+		}
+
+		function setMessage(value) {
+			ui.message.textContent = value;
+		}
+
+		function setTargetVisible(visible) {
+			ui.target.style.display = visible ? "grid" : "none";
+		}
+
+		function resetApp() {
+			state.active = false;
+			state.trialIndex = 0;
+			state.onset = 0;
+			state.sessionStartedAt = "";
+			state.results = [];
+			state.settings = readSettings();
+			setTargetVisible(false);
+			ui.start.disabled = false;
+			ui.export.disabled = true;
+			ui.trial.textContent = "—";
+			ui.hitRate.textContent = "—";
+			ui.rt.textContent = "—";
+			ui.error.textContent = "—";
+			ui.log.innerHTML = '<tr><td colspan="5">まだ記録はありません。</td></tr>';
+			setMessage("条件を確認して開始してください。");
+		}
+
+		function placeTarget() {
+			const position = positions[state.trialIndex % positions.length];
+			const size = state.settings.targetSizePx;
+
+			ui.target.style.width = `${size}px`;
+			ui.target.style.height = `${size}px`;
+			ui.target.style.left = `${position.x * 100}%`;
+			ui.target.style.top = `${position.y * 100}%`;
+			ui.target.dataset.x = String(position.x);
+			ui.target.dataset.y = String(position.y);
+			setTargetVisible(true);
+			state.onset = performance.now();
+			state.active = true;
+			ui.trial.textContent = `${state.trialIndex + 1} / ${state.settings.trialCount}`;
+			setMessage(`ターゲットを見つけ、${state.settings.dwellRequiredMs}ms程度待ってから選択してください。`);
+			ui.stage.focus({ preventScroll: true });
+		}
+
+		function startApp() {
+			resetApp();
+			state.settings = readSettings();
+			state.sessionStartedAt = new Date().toISOString();
+			ui.start.disabled = true;
+			placeTarget();
+		}
+
+		function currentCenter() {
+			const rect = ui.stage.getBoundingClientRect();
+			const x = Number(ui.target.dataset.x);
+			const y = Number(ui.target.dataset.y);
+
+			return {
+				x: rect.left + rect.width * x,
+				y: rect.top + rect.height * y,
+				relativeX: x,
+				relativeY: y,
+			};
+		}
+
+		function recordResponse(clientX, clientY, inputType) {
+			if (!state.active) {
+				return;
+			}
+
+			const now = performance.now();
+			const center = currentCenter();
+			const dx = clientX - center.x;
+			const dy = clientY - center.y;
+			const errorPx = Math.round(Math.sqrt(dx * dx + dy * dy));
+			const rt = Math.round(now - state.onset);
+			const hitRadius = state.settings.targetSizePx / 2;
+			const withinTarget = errorPx <= hitRadius;
+			const dwellMet = rt >= state.settings.dwellRequiredMs;
+			const status = withinTarget && dwellMet ? "hit" : withinTarget ? "too_early" : "miss";
+
+			state.results.push({
+				session_started_at: state.sessionStartedAt,
+				recorded_at: new Date().toISOString(),
+				trial_id: state.trialIndex + 1,
+				input_method: state.settings.inputMethod,
+				input_type: inputType,
+				target_x_percent: Math.round(center.relativeX * 100),
+				target_y_percent: Math.round(center.relativeY * 100),
+				target_size_px: state.settings.targetSizePx,
+				dwell_required_ms: state.settings.dwellRequiredMs,
+				reaction_time_ms: rt,
+				center_error_px: errorPx,
+				within_target: withinTarget ? 1 : 0,
+				dwell_met: dwellMet ? 1 : 0,
+				status: status,
+			});
+
+			state.active = false;
+			setTargetVisible(false);
+			renderSummary();
+			renderLog();
+			state.trialIndex += 1;
+
+			if (state.trialIndex >= state.settings.trialCount) {
+				finishApp();
+				return;
+			}
+
+			setMessage(statusLabel(status) + "。次の試行に進みます。");
+			window.setTimeout(placeTarget, 600);
+		}
+
+		function finishApp() {
+			ui.start.disabled = false;
+			ui.export.disabled = state.results.length === 0;
+			setMessage("終了しました。必要に応じてCSVを出力してください。");
+		}
+
+		function statusLabel(status) {
+			if (status === "hit") {
+				return "成功";
+			}
+			if (status === "too_early") {
+				return "早すぎ";
+			}
+			return "ミス";
+		}
+
+		function renderSummary() {
+			const hits = state.results.filter((row) => row.status === "hit").length;
+			const averageRt = Math.round(state.results.reduce((sum, row) => sum + row.reaction_time_ms, 0) / state.results.length);
+			const averageError = Math.round(state.results.reduce((sum, row) => sum + row.center_error_px, 0) / state.results.length);
+
+			ui.hitRate.textContent = `${hits} / ${state.results.length}`;
+			ui.rt.textContent = `${averageRt} ms`;
+			ui.error.textContent = `${averageError} px`;
+		}
+
+		function renderLog() {
+			ui.log.innerHTML = state.results.slice(-6).map((row) => {
+				return `<tr>
+					<td>${row.trial_id}</td>
+					<td>${row.target_x_percent}%, ${row.target_y_percent}%</td>
+					<td>${row.reaction_time_ms}ms</td>
+					<td>${row.center_error_px}px</td>
+					<td>${statusLabel(row.status)}</td>
+				</tr>`;
+			}).join("");
+		}
+
+		function csvCell(value) {
+			return `"${String(value).replace(/"/g, '""')}"`;
+		}
+
+		function exportCsv() {
+			if (state.results.length === 0) {
+				return;
+			}
+
+			const columns = [
+				"session_started_at",
+				"recorded_at",
+				"trial_id",
+				"input_method",
+				"input_type",
+				"target_x_percent",
+				"target_y_percent",
+				"target_size_px",
+				"dwell_required_ms",
+				"reaction_time_ms",
+				"center_error_px",
+				"within_target",
+				"dwell_met",
+				"status",
+			];
+			const rows = [columns.join(",")].concat(
+				state.results.map((row) => columns.map((column) => csvCell(row[column])).join(","))
+			);
+			const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+			const link = document.createElement("a");
+
+			link.href = URL.createObjectURL(blob);
+			link.download = `gaze-click-practice-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
+			link.click();
+			URL.revokeObjectURL(link.href);
+		}
+
+		ui.start.addEventListener("click", startApp);
+		ui.reset.addEventListener("click", resetApp);
+		ui.export.addEventListener("click", exportCsv);
+		ui.stage.addEventListener("pointerdown", function (event) {
+			event.preventDefault();
+			recordResponse(event.clientX, event.clientY, event.pointerType || state.settings.inputMethod);
+		});
+		ui.stage.addEventListener("keydown", function (event) {
+			if (event.key !== "Enter" && event.key !== " ") {
+				return;
+			}
+
+			const center = currentCenter();
+			event.preventDefault();
+			recordResponse(center.x, center.y, "keyboard");
+		});
+
+		resetApp();
+	}());
+</script>
+	</main>
+</body>
+</html>
